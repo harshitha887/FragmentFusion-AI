@@ -26,31 +26,42 @@ app.secret_key = os.environ.get("SECRET_KEY", "development-key")
 app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
 
 PAGE = """
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+
 <title>FragmentFusion AI</title>
+
 <style>
-* { box-sizing: border-box; }
+* {
+    box-sizing: border-box;
+}
+
 body {
     margin: 0;
     font-family: Arial, sans-serif;
     background: #f3f5f9;
     color: #172033;
 }
+
 header {
     background: #18243b;
     color: white;
     padding: 26px 7%;
 }
-header h1 { margin: 0 0 8px; }
+
+header h1 {
+    margin: 0 0 8px;
+}
+
 main {
     max-width: 1050px;
     margin: 28px auto;
     padding: 0 18px;
 }
+
 .panel {
     background: white;
     border-radius: 14px;
@@ -58,7 +69,21 @@ main {
     margin-bottom: 20px;
     box-shadow: 0 4px 18px #17203312;
 }
-.hint { color: #5c667a; line-height: 1.5; }
+
+.hint {
+    color: #5c667a;
+    line-height: 1.6;
+}
+
+input[type="file"] {
+    display: block;
+    width: 100%;
+    padding: 14px;
+    border: 2px dashed #315de8;
+    border-radius: 8px;
+    background: #f8faff;
+}
+
 button {
     background: #315de8;
     color: white;
@@ -68,35 +93,64 @@ button {
     font-weight: bold;
     cursor: pointer;
 }
+
+button:hover {
+    background: #2347bd;
+}
+
+button:disabled {
+    background: #9aa8c9;
+    cursor: not-allowed;
+}
+
 .grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 16px;
 }
+
 .item {
     border: 1px solid #e2e7f0;
     border-radius: 10px;
     padding: 12px;
 }
+
 .item img {
     width: 100%;
     height: 190px;
     object-fit: contain;
     background: #f5f6f8;
 }
-.metric { font-size: 14px; line-height: 1.7; }
+
+.metric {
+    font-size: 14px;
+    line-height: 1.7;
+}
+
 .flash {
     padding: 12px;
     background: #fff1d6;
     border-radius: 8px;
     margin: 10px 0;
 }
-table { width: 100%; border-collapse: collapse; }
+
+#selectionCount {
+    margin: 12px 0;
+    font-weight: bold;
+    color: #315de8;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
 th, td {
     padding: 10px;
     border-bottom: 1px solid #e2e7f0;
     text-align: left;
 }
+
 footer {
     text-align: center;
     color: #778197;
@@ -104,6 +158,7 @@ footer {
 }
 </style>
 </head>
+
 <body>
 
 <header>
@@ -112,11 +167,15 @@ footer {
 </header>
 
 <main>
+
 <section class="panel">
+
 <h2>Upload fragment photographs</h2>
+
 <p class="hint">
 Upload two or more photographs of individual fragments.
 Use clear images with a plain contrasting background.
+You can select multiple photographs together.
 </p>
 
 {% with messages = get_flashed_messages() %}
@@ -125,73 +184,156 @@ Use clear images with a plain contrasting background.
 {% endfor %}
 {% endwith %}
 
-<form method="post" action="{{ url_for('analyze') }}"
+<form method="POST"
+action="{{ url_for('analyze') }}"
 enctype="multipart/form-data">
-<input type="file" name="images"
+
+<input
+type="file"
+id="images"
+name="images"
 accept=".png,.jpg,.jpeg,.bmp,.webp"
-multiple required>
-<br><br>
-<button type="submit">Analyze fragments</button>
+multiple
+required
+>
+
+<p id="selectionCount">
+Please select at least two photographs.
+</p>
+
+<button type="submit" id="analyzeButton" disabled>
+Analyze fragments
+</button>
+
 </form>
+
 </section>
 
 {% if results %}
+
 <section class="panel">
+
 <h2>Fragment analysis results</h2>
+
 <div class="grid">
+
 {% for item in results %}
+
 <article class="item">
-<img src="{{ url_for('result_file', filename=item.image) }}"
-alt="Analyzed fragment">
+
+<img
+src="{{ url_for('result_file', filename=item.image) }}"
+alt="Analyzed fragment"
+>
+
 <p><strong>{{ item.name }}</strong></p>
+
 <div class="metric">
 Area: {{ item.area }} px²<br>
 Perimeter: {{ item.perimeter }} px<br>
 Solidity: {{ item.solidity }}<br>
 Aspect ratio: {{ item.aspect_ratio }}
 </div>
+
 </article>
+
 {% endfor %}
+
 </div>
+
 </section>
 
 <section class="panel">
+
 <h2>Fragment similarity comparison</h2>
+
 {% if matching_results %}
+
 <table>
+
 <tr>
 <th>Fragment 1</th>
 <th>Fragment 2</th>
 <th>Similarity</th>
 </tr>
+
 {% for match in matching_results %}
+
 <tr>
 <td>{{ match.fragment_1 }}</td>
 <td>{{ match.fragment_2 }}</td>
 <td>{{ match.similarity }}%</td>
 </tr>
+
 {% endfor %}
+
 </table>
+
 {% else %}
+
 <p>No matching pairs available.</p>
+
 {% endif %}
+
 <p class="hint">
-Similarity is based on geometric measurements. It is a preliminary
-comparison, not proof that two fragments physically fit together.
+Similarity is based on geometric measurements.
+It is a preliminary comparison, not proof that two
+fragments physically fit together.
 </p>
+
 </section>
+
 {% endif %}
 
 <section class="panel">
+
 <h2>About FragmentFusion AI</h2>
+
 <p class="hint">
-This prototype analyzes fragment images, extracts geometric
-measurements, and ranks candidate pairs using feature similarity.
+This prototype analyzes fragment images, extracts
+geometric measurements, and ranks candidate pairs
+using feature similarity.
 </p>
+
 </section>
+
 </main>
 
-<footer>FragmentFusion AI | MCA Project Prototype</footer>
+<footer>
+FragmentFusion AI | MCA Project Prototype
+</footer>
+
+<script>
+
+const imageInput = document.getElementById("images");
+const selectionCount = document.getElementById("selectionCount");
+const analyzeButton = document.getElementById("analyzeButton");
+
+imageInput.addEventListener("change", function() {
+
+    const files = Array.from(this.files);
+
+    selectionCount.textContent =
+        files.length + " photograph(s) selected.";
+
+    if (files.length < 2) {
+        selectionCount.textContent =
+            "Please select at least two photographs.";
+        analyzeButton.disabled = true;
+    } else if (files.length > 10) {
+        selectionCount.textContent =
+            "Please select a maximum of 10 photographs.";
+        analyzeButton.disabled = true;
+    } else {
+        selectionCount.textContent =
+            files.length + " photographs selected. Ready to analyze.";
+        analyzeButton.disabled = false;
+    }
+
+});
+
+</script>
+
 </body>
 </html>
 """
@@ -205,6 +347,7 @@ def allowed_file(filename):
 
 
 def analyze_image(path, original_name):
+
     image = cv2.imread(str(path))
 
     if image is None:
@@ -214,22 +357,33 @@ def analyze_image(path, original_name):
     blurred = cv2.GaussianBlur(gray, (5, 5), 0)
 
     _, mask_a = cv2.threshold(
-        blurred, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU
+        blurred, 0, 255,
+        cv2.THRESH_BINARY + cv2.THRESH_OTSU
     )
+
     _, mask_b = cv2.threshold(
-        blurred, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU
+        blurred, 0, 255,
+        cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU
     )
 
     def largest_contour(mask):
+
         contours, _ = cv2.findContours(
-            mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+            mask,
+            cv2.RETR_EXTERNAL,
+            cv2.CHAIN_APPROX_SIMPLE
         )
+
         if not contours:
             return None
+
         return max(contours, key=cv2.contourArea)
 
     candidates = [
-        c for c in (largest_contour(mask_a), largest_contour(mask_b))
+        c for c in (
+            largest_contour(mask_a),
+            largest_contour(mask_b)
+        )
         if c is not None
     ]
 
@@ -242,14 +396,27 @@ def analyze_image(path, original_name):
     perimeter = float(cv2.arcLength(contour, True))
 
     x, y, w, h = cv2.boundingRect(contour)
-    hull_area = float(cv2.contourArea(cv2.convexHull(contour)))
+
+    hull_area = float(
+        cv2.contourArea(cv2.convexHull(contour))
+    )
 
     solidity = area / hull_area if hull_area > 0 else 0.0
     aspect_ratio = w / h if h > 0 else 0.0
 
     output = image.copy()
-    cv2.drawContours(output, [contour], -1, (40, 190, 70), 3)
-    cv2.rectangle(output, (x, y), (x + w, y + h), (230, 120, 20), 2)
+
+    cv2.drawContours(
+        output, [contour], -1, (40, 190, 70), 3
+    )
+
+    cv2.rectangle(
+        output,
+        (x, y),
+        (x + w, y + h),
+        (230, 120, 20),
+        2
+    )
 
     output_name = f"{uuid.uuid4().hex}.jpg"
     output_path = RESULT_DIR / output_name
@@ -269,13 +436,17 @@ def analyze_image(path, original_name):
 
 @app.route("/", methods=["GET"])
 def home():
+
     return render_template_string(
-        PAGE, results=None, matching_results=None
+        PAGE,
+        results=None,
+        matching_results=None
     )
 
 
 @app.route("/analyze", methods=["POST"])
 def analyze():
+
     files = request.files.getlist("images")
 
     valid_files = [
@@ -287,20 +458,33 @@ def analyze():
         flash("Please upload at least two supported images.")
         return redirect(url_for("home"))
 
+    if len(valid_files) > 10:
+        flash("Please upload a maximum of 10 images.")
+        return redirect(url_for("home"))
+
     results = []
 
-    for uploaded in valid_files[:10]:
-        safe_name = secure_filename(uploaded.filename) or "fragment-image"
+    for uploaded in valid_files:
+
+        safe_name = (
+            secure_filename(uploaded.filename)
+            or "fragment-image"
+        )
+
         saved_name = f"{uuid.uuid4().hex}_{safe_name}"
         saved_path = UPLOAD_DIR / saved_name
+
         uploaded.save(saved_path)
 
         try:
-            results.append(analyze_image(saved_path, safe_name))
+            results.append(
+                analyze_image(saved_path, safe_name)
+            )
         except ValueError as exc:
             flash(f"{safe_name}: {exc}")
 
-    if not results:
+    if len(results) < 2:
+        flash("At least two images must be successfully analyzed.")
         return redirect(url_for("home"))
 
     features = [
@@ -323,13 +507,20 @@ def analyze():
 
 @app.route("/results/<path:filename>")
 def result_file(filename):
+
     return send_from_directory(RESULT_DIR, filename)
 
 
 @app.errorhandler(413)
 def too_large(_error):
+
     return "Upload too large. Keep uploads under 12 MB.", 413
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=False)
+
+    app.run(
+        host="0.0.0.0",
+        port=5000,
+        debug=False
+    )
