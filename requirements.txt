@@ -1,7 +1,8 @@
-streamlit
+Flask
 opencv-python-headless
 numpy
 Pillow
 scikit-image
 scipy
 pytest
+gunicorn
