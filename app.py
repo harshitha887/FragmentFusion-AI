@@ -11,6 +11,7 @@ from flask import (
 from werkzeug.utils import secure_filename
 
 from fragment_matcher import match_fragments
+from fragment_shape_matcher import rank_shape_matches
 
 BASE_DIR = Path(__file__).resolve().parent
 UPLOAD_DIR = BASE_DIR / "uploads"
@@ -94,10 +95,6 @@ button {
     cursor: pointer;
 }
 
-button:hover {
-    background: #2347bd;
-}
-
 button:disabled {
     background: #9aa8c9;
     cursor: not-allowed;
@@ -135,9 +132,8 @@ button:disabled {
 }
 
 #selectionCount {
-    margin: 12px 0;
-    font-weight: bold;
     color: #315de8;
+    font-weight: bold;
 }
 
 table {
@@ -163,7 +159,7 @@ footer {
 
 <header>
 <h1>FragmentFusion AI</h1>
-<p>Broken-object fragment analysis and visual comparison</p>
+<p>Intelligent Broken-Object Fragment Analysis</p>
 </header>
 
 <main>
@@ -174,8 +170,7 @@ footer {
 
 <p class="hint">
 Upload two or more photographs of individual fragments.
-Use clear images with a plain contrasting background.
-You can select multiple photographs together.
+Use clear photographs with a plain contrasting background.
 </p>
 
 {% with messages = get_flashed_messages() %}
@@ -245,12 +240,11 @@ Aspect ratio: {{ item.aspect_ratio }}
 
 <section class="panel">
 
-<h2>Fragment similarity comparison</h2>
+<h2>Geometric similarity comparison</h2>
 
 {% if matching_results %}
 
 <table>
-
 <tr>
 <th>Fragment 1</th>
 <th>Fragment 2</th>
@@ -258,28 +252,58 @@ Aspect ratio: {{ item.aspect_ratio }}
 </tr>
 
 {% for match in matching_results %}
-
 <tr>
 <td>{{ match.fragment_1 }}</td>
 <td>{{ match.fragment_2 }}</td>
 <td>{{ match.similarity }}%</td>
 </tr>
-
 {% endfor %}
 
 </table>
 
 {% else %}
-
-<p>No matching pairs available.</p>
-
+<p>No geometric matches available.</p>
 {% endif %}
 
 <p class="hint">
-Similarity is based on geometric measurements.
-It is a preliminary comparison, not proof that two
-fragments physically fit together.
+This score compares area, perimeter and aspect ratio.
 </p>
+
+</section>
+
+<section class="panel">
+
+<h2>Fragment boundary shape matching</h2>
+
+{% if shape_results %}
+
+<table>
+<tr>
+<th>Fragment 1</th>
+<th>Fragment 2</th>
+<th>Shape distance</th>
+</tr>
+
+{% for match in shape_results %}
+<tr>
+<td>{{ match.fragment_1 }}</td>
+<td>{{ match.fragment_2 }}</td>
+<td>{{ match.shape_distance }}</td>
+</tr>
+{% endfor %}
+
+</table>
+
+<p class="hint">
+A smaller shape distance indicates more similar
+contour shapes using Hu-moment comparison.
+</p>
+
+{% else %}
+
+<p>No shape comparisons available.</p>
+
+{% endif %}
 
 </section>
 
@@ -290,9 +314,14 @@ fragments physically fit together.
 <h2>About FragmentFusion AI</h2>
 
 <p class="hint">
-This prototype analyzes fragment images, extracts
-geometric measurements, and ranks candidate pairs
-using feature similarity.
+FragmentFusion AI analyzes photographs of broken objects.
+It extracts geometric measurements and compares fragment
+boundaries using image processing and shape-matching algorithms.
+</p>
+
+<p class="hint">
+Shape similarity is a preliminary comparison.
+It does not prove that fragments physically fit together.
 </p>
 
 </section>
@@ -311,22 +340,19 @@ const analyzeButton = document.getElementById("analyzeButton");
 
 imageInput.addEventListener("change", function() {
 
-    const files = Array.from(this.files);
+    const count = this.files.length;
 
-    selectionCount.textContent =
-        files.length + " photograph(s) selected.";
-
-    if (files.length < 2) {
+    if (count < 2) {
         selectionCount.textContent =
             "Please select at least two photographs.";
         analyzeButton.disabled = true;
-    } else if (files.length > 10) {
+    } else if (count > 10) {
         selectionCount.textContent =
-            "Please select a maximum of 10 photographs.";
+            "Maximum 10 photographs allowed.";
         analyzeButton.disabled = true;
     } else {
         selectionCount.textContent =
-            files.length + " photographs selected. Ready to analyze.";
+            count + " photographs selected. Ready to analyze.";
         analyzeButton.disabled = false;
     }
 
@@ -351,7 +377,7 @@ def analyze_image(path, original_name):
     image = cv2.imread(str(path))
 
     if image is None:
-        raise ValueError("Unable to read the uploaded image.")
+        raise ValueError("Unable to read uploaded image.")
 
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     blurred = cv2.GaussianBlur(gray, (5, 5), 0)
@@ -392,6 +418,9 @@ def analyze_image(path, original_name):
 
     contour = max(candidates, key=cv2.contourArea)
 
+    # Keep the contour for shape comparison.
+    shape_contour = contour.copy()
+
     area = float(cv2.contourArea(contour))
     perimeter = float(cv2.arcLength(contour, True))
 
@@ -430,7 +459,8 @@ def analyze_image(path, original_name):
         "area": round(area, 2),
         "perimeter": round(perimeter, 2),
         "solidity": round(solidity, 3),
-        "aspect_ratio": round(aspect_ratio, 3)
+        "aspect_ratio": round(aspect_ratio, 3),
+        "_contour": shape_contour
     }
 
 
@@ -440,7 +470,8 @@ def home():
     return render_template_string(
         PAGE,
         results=None,
-        matching_results=None
+        matching_results=None,
+        shape_results=None
     )
 
 
@@ -487,6 +518,7 @@ def analyze():
         flash("At least two images must be successfully analyzed.")
         return redirect(url_for("home"))
 
+    # Geometric measurements comparison.
     features = [
         {
             "area": item["area"],
@@ -498,10 +530,25 @@ def analyze():
 
     matching_results = match_fragments(features)
 
+    # Actual contour shape comparison.
+    contours = [
+        item["_contour"] for item in results
+    ]
+
+    shape_results = rank_shape_matches(contours)
+
+    # Remove internal contour data before sending results to HTML.
+    display_results = [
+        {key: value for key, value in item.items()
+         if key != "_contour"}
+        for item in results
+    ]
+
     return render_template_string(
         PAGE,
-        results=results,
-        matching_results=matching_results
+        results=display_results,
+        matching_results=matching_results,
+        shape_results=shape_results
     )
 
 
