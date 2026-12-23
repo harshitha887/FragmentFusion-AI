@@ -1,6 +1,7 @@
-flask
-opencv-python
+streamlit
+opencv-python-headless
 numpy
 Pillow
 scikit-image
 scipy
+pytest
