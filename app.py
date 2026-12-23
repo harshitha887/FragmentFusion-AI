@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 from flask import Flask, request, redirect, url_for, render_template_string, send_from_directory, flash
 from werkzeug.utils import secure_filename
+from fragment_matcher import match_fragments
 
 BASE_DIR = Path(__file__).resolve().parent
 UPLOAD_DIR = BASE_DIR / "uploads"
